@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3
 import plotly.express as px
 import html
-import json
+import argparse
 BASE=Path(__file__).resolve().parent
 
 def analyze(raw):
@@ -17,8 +17,16 @@ def analyze(raw):
     return d, {'Department':summary('department'),'Overtime':summary('overtime'),'Job satisfaction':summary('satisfaction')}, {'Employees in sample':len(d),'Leavers':d.left_company.sum(),'Attrition share %':100*d.left_company.mean(),'Mean tenure years':d.tenure.mean()}, [('Department','department','attrition_pct','bar'),('Overtime','overtime','attrition_pct','bar'),('Job satisfaction','satisfaction','attrition_pct','bar')]
 
 def main():
-    src=BASE/'data'/'input.csv'
-    raw=pd.read_excel(src) if src.suffix=='.xlsx' else pd.read_csv(src,encoding='utf-8-sig')
+    parser = argparse.ArgumentParser(description="Build the analytics dashboard.")
+    parser.add_argument("dataset", nargs="?", type=Path, default=BASE / "data" / "input.csv",
+                        help="Path to the downloaded dataset, in quotes if it contains spaces.")
+    src = parser.parse_args().dataset
+    suffix = src.suffix.lower()
+    if suffix not in ('.csv', '.xlsx'):
+        parser.error("Choose a dataset ending in " + ", ".join(('.csv', '.xlsx')))
+    if not src.is_file():
+        parser.error(f"Dataset not found: {src}. Download it using the README link and pass its path.")
+    raw = pd.read_csv(src, encoding="utf-8-sig") if suffix == ".csv" else pd.read_excel(src)
     data,tables,kpis,charts=analyze(raw)
     out=BASE/'output'; out.mkdir(exist_ok=True)
     data.to_csv(out/'fact.csv',index=False)
